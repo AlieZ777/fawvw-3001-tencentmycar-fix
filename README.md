@@ -1,4 +1,8 @@
-# 一汽大众 ID.4 CROZZ 软件版本3001 腾讯我的车微信定位不弹窗修复
+# fawvw-3001-tencentmycar-fix：一汽大众 ID.4 CROZZ 软件版本3001 腾讯我的车微信定位不弹窗修复
+
+适用于已验证的一汽大众 ID.4 CROZZ 3001.01。已有旧版修复的车机，请先用旧版自带的恢复程序恢复原厂，再运行新版安装程序；新版不会覆盖旧版安装。
+
+[查看更新记录](CHANGELOG.md)
 
 ## 车机环境
 
@@ -38,7 +42,7 @@
 
 安装程序上传到车机后，在车机上离线执行。它通过 `/usr/bin/bashbug` 确认是支持的 3001.01 构建，再核对 ARM64 架构、原厂 `MXNavi` 和两个关键库的 SHA-256，以及这三个文件实际所在的挂载模式。原厂文件通过校验且位于只读挂载时，安装器直接使用它们作为原厂来源。任一校验不通过就停止安装。
 
-安装器从 `/lge/app_ro/navi/naviengine/package/vw/cn/MXNavi/MXNavi` 读取固件自带的原厂程序，用内置的 UPX 解包到可写目录中的一个新文件。在这个新文件的 `CCellLib_Popup::DealPOISendToCar` 中，微信分支改为同时放行厂商编号 `4` 和 `5`。生成结果通过校验后，发布到 `/data/lge/navi/favw-3001-tencentmycar-fix/payload/MXNavi`。只读分区里的程序保留原样，恢复时直接运行。
+安装器从 `/lge/app_ro/navi/naviengine/package/vw/cn/MXNavi/MXNavi` 读取固件自带的原厂程序，用内置的 UPX 解包到可写目录中的一个新文件。在这个新文件的 `CCellLib_Popup::DealPOISendToCar` 中，微信分支改为同时放行厂商编号 `4` 和 `5`。生成结果通过校验后，发布到 `/data/lge/navi/fawvw-3001-tencentmycar-fix/payload/MXNavi`。只读分区里的程序保留原样，恢复时直接运行。
 
 ### 切换和备份 `navicore` 链接
 
@@ -46,10 +50,10 @@
 
 ```text
 安装前  /data/lge/navi/navicore → /lge/app_ro/navi/naviengine/package/vw/cn
-安装后  /data/lge/navi/navicore → /data/lge/navi/favw-3001-tencentmycar-fix
+安装后  /data/lge/navi/navicore → /data/lge/navi/fawvw-3001-tencentmycar-fix
 ```
 
-切换前，安装器把链接原来指向的 `/lge/app_ro/navi/naviengine/package/vw/cn` 写入 `/data/lge/navi/favw-3001-tencentmycar-fix/navicore.target`，并把这份文本的 SHA-256 保存为同目录下的 `navicore.target.sha256`。`navicore.target` 是恢复程序读取的路径备份，车机启动导航时读取的符号链接是 `/data/lge/navi/navicore`。
+切换前，安装器把链接原来指向的 `/lge/app_ro/navi/naviengine/package/vw/cn` 写入 `/data/lge/navi/fawvw-3001-tencentmycar-fix/navicore.target`，并把这份文本的 SHA-256 保存为同目录下的 `navicore.target.sha256`。`navicore.target` 是恢复程序读取的路径备份，车机启动导航时读取的符号链接是 `/data/lge/navi/navicore`。
 
 链接切换后，安装器重启导航服务。车机沿着 `navicore` 找到修复目录中的 `MXNavi/MXNavi` 启动脚本，再由该脚本校验并启动 `payload/MXNavi`。安装过程中设有自动回退定时器，修正版启动异常时可将链接切回原厂。以后启动时若固件或导航组件校验不通过，启动脚本会直接执行当前原厂程序。
 
@@ -60,7 +64,7 @@
 安装后的目录如下。`→` 表示符号链接，`lib*.so*` 概括多个原厂动态库链接。
 
 ```text
-/data/lge/navi/favw-3001-tencentmycar-fix/
+/data/lge/navi/fawvw-3001-tencentmycar-fix/
 ├── MXNavi/
 │   ├── MXNavi
 │   ├── config → 原厂包/MXNavi/config
@@ -71,7 +75,7 @@
 ├── navi_version → 原厂包/navi_version
 ├── navicore.target
 ├── navicore.target.sha256
-└── .favw-popup-r1
+└── .fawvw-popup-r1
 ```
 
 | 条目 | 用途 |
@@ -82,11 +86,13 @@
 | `payload/MXNavi` | 在车机上解包并修补后生成的导航程序。 |
 | `MXNaviData` 和 `navi_version` | 指回原厂的导航数据目录和版本文件。 |
 | `navicore.target` 和 `navicore.target.sha256` | 安装前 `/data/lge/navi/navicore` 指向的原厂路径及这份路径备份的 SHA-256。 |
-| `.favw-popup-r1` | 修复目录标记，供恢复程序识别和清理。 |
+| `.fawvw-popup-r1` | 修复目录标记，供恢复程序识别和清理。 |
 
 ### 如何恢复原厂导航
 
-恢复程序校验 `navicore.target` 的 SHA-256，确认保存的是原厂包路径，并核对只读分区里原厂 `MXNavi` 的 SHA-256。随后，把 `/data/lge/navi/navicore` 指回 `/lge/app_ro/navi/naviengine/package/vw/cn` 并重启导航服务。确认车机运行的是 `/lge/app_ro/navi/naviengine/package/vw/cn/MXNavi/MXNavi` 后，清理修复目录、试运行目录和回退定时器。上传的两个 `.run` 文件仍可供后续操作。遇到曾保存原厂程序副本的旧版安装，恢复程序也会校验已有备份。
+恢复程序确认当前链接指向本项目发布过的路径，并在需要切回时校验原厂 `MXNavi`。它把 `navicore` 指回原厂目录，重新启动并确认实际运行的是原厂程序，然后才清理可验证归属的修复目录。此版本只管理新命名的安装，不迁移或清理旧安装。路径备份或其他残留无法验证时会留下并提示；已经确认恢复到原厂但仍有残留时退出码为 `2`。
+
+新安装和恢复使用 `flock` 互斥，缺少该命令会在改动导航之前退出。固件不匹配时安装程序以非零状态退出，不会安装。
 
 ## 从连接车机到安装或恢复
 
@@ -104,10 +110,12 @@
 
 两个程序执行时先自动做 SHA-256 自检。校验通过后才继续处理导航，数据不匹配时会在 SSH 终端提示并停止。用于独立核对下载文件的完整 SHA-256 值如下，正常安装和恢复只需要执行对应程序。 [校验清单](SHA256SUMS)
 
+<!-- BEGIN GENERATED CHECKSUMS -->
 | 下载文件 | SHA-256 |
 | --- | --- |
-| `install-fix.run` | `3e701e590f11b26b1a5edda21dc934be298330ed4ab69737a5ad37bd8d6b305b` |
-| `restore-stock.run` | `b1f471a86428b5559a2e268a4c8561d865a21eee1c5fad8d2da8ea3d4ffbab2c` |
+| `install-fix.run` | `17dd8f049eb1e4fa15f34bbb6736bde8bc09fb0cd5fc267842a0f60b9de7421f` |
+| `restore-stock.run` | `b8c3fc7ac276556a7d726af3d6890555e2908788f540ff9b7433aad6a5c2de38` |
+<!-- END GENERATED CHECKSUMS -->
 
 ### 第三步　安装修复版
 
@@ -130,6 +138,8 @@
 成功时会显示「已恢复原厂导航并清理修复目录」，并报告运行文件为 `/lge/app_ro/navi/naviengine/package/vw/cn/MXNavi/MXNavi`。恢复到原厂 3001.01 后，微信弹窗重新受原厂厂商判断控制。
 
 ## 实车验证
+
+**2026-12-14 新版复测：**先卸载旧版，确认原厂导航启动，再安装新版。确认运行的是新版导航，车主用微信再次发送地点，车机正常弹窗。下方截图为此前的实车验证记录。
 
 实车此前已验证同一修正版可使微信和官方 App 分别弹窗，微信弹窗提交返回 `HTTP 201`。车主在整机重启后也确认微信可正常收点。恢复后已确认导航链接和运行中的进程都指回原厂，修复目录已清理。
 
@@ -169,3 +179,10 @@
 
 要是这个项目恰好帮上了你，欢迎打赏支持一下，好让我有底气接着折腾。多谢 :)
 ![赞赏码](images/buymecoffee.jpeg)
+
+
+历史试运行脚本保留供参考，使用旧路径；新安装和恢复只使用本页发布的两个 `.run` 文件。
+
+## 离线回归检查
+
+在开发机运行 `python3 tests/test_install_restore.py`。测试使用临时目录和模拟的车机接口，覆盖安装、启动失败回退、锁释放、残留目录及不匹配固件，不连接车机。发布前用同一个 UPX 输入执行 `node scripts/build-car-installer.mjs /path/to/upx --check`，确认两个 `.run`、`SHA256SUMS` 和本页的校验清单来自同一套源码。
