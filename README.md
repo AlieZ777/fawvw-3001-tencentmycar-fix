@@ -108,6 +108,8 @@
 
 下载两个程序到电脑并保留文件名。用 WinSCP 的 SCP 协议连接车机，地址、端口和 PuTTY 相同，用户名填写 `root`。以**二进制模式**上传到车机的 `/data/lge/navi/`。这是持久目录，重启后仍可执行恢复程序。 [下载新版安装程序](https://raw.githubusercontent.com/AlieZ777/fawvw-3001-tencentmycar-fix/refs/heads/main/install-fix.run) · [下载新版恢复程序](https://raw.githubusercontent.com/AlieZ777/fawvw-3001-tencentmycar-fix/refs/heads/main/restore-stock.run)
 
+**新装或恢复新版，只用上面两个下载链接。** 历史试运行脚本使用旧路径，仅供参考。
+
 两个程序执行时先自动做 SHA-256 自检。校验通过后才继续处理导航，数据不匹配时会在 SSH 终端提示并停止。用于独立核对下载文件的完整 SHA-256 值如下，正常安装和恢复只需要执行对应程序。 [校验清单](SHA256SUMS)
 
 <!-- BEGIN GENERATED CHECKSUMS -->
@@ -179,9 +181,6 @@
 
 要是这个项目恰好帮上了你，欢迎打赏支持一下，好让我有底气接着折腾。多谢 :)
 <img src="images/buymecoffee.jpeg" alt="赞赏码" width="320">
-
-
-历史试运行脚本保留供参考，使用旧路径；新安装和恢复只使用本页发布的两个 `.run` 文件。
 
 ## 离线回归检查
 
