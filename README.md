@@ -178,7 +178,7 @@
 ## 赞赏
 
 要是这个项目恰好帮上了你，欢迎打赏支持一下，好让我有底气接着折腾。多谢 :)
-![赞赏码](images/buymecoffee.jpeg)
+<img src="images/buymecoffee.jpeg" alt="赞赏码" width="200">
 
 
 历史试运行脚本保留供参考，使用旧路径；新安装和恢复只使用本页发布的两个 `.run` 文件。
