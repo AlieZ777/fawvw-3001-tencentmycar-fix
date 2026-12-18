@@ -1,6 +1,6 @@
 # 一汽大众 ID.4 CROZZ 软件版本3001 腾讯我的车微信定位不弹窗修复
 
-适用于已验证的一汽大众 ID.4 CROZZ 3001.01。已有旧版修复的车机，请先用[旧版恢复程序](https://raw.githubusercontent.com/AlieZ777/fawvw-3001-tencentmycar-fix/6ec50efbf9a239d66bbd394b0e65e841de91e8b9/restore-stock.run)恢复原厂，再运行新版安装程序。旧版和新版的恢复程序同名，请勿混用；新版不会覆盖旧版安装。
+适用于一汽大众 ID.4 CROZZ 3001.01。首次安装只需一个 `fawvw-3001-tencentmycar-fix.sh`。如果装过使用其他部署路径的历史版本，请先用当时配套的恢复程序切回原厂。
 
 [查看更新记录](CHANGELOG.md)
 
@@ -59,6 +59,8 @@
 
 ### 修复目录里的文件有什么用
 
+正式部署目录为 `/data/lge/navi/fawvw-3001-tencentmycar-fix/`。安装时会临时创建 `.fawvw-3001-tencentmycar-fix-stage.*` 和 `/run/fawvw-3001-tencentmycar-fix-upx.*`。安装过程中自动检查导航进程，启动失败时回退原厂，另有 95 秒定时器兜底。安装与恢复共享 `/run/fawvw-3001-popup-operation.lock`。
+
 原厂启动流程按导航包内的固定路径查找启动入口、配置、动态库、导航数据和版本文件。修复包沿用这些路径，通过符号链接引用原厂资源。
 
 安装后的目录如下。`→` 表示符号链接，`lib*.so*` 概括多个原厂动态库链接。
@@ -96,7 +98,7 @@
 
 ## 从连接车机到安装或恢复
 
-安装和恢复在车机上离线运行。安装程序内置解包工具，两个程序通过车机已有的本地命令处理固件文件及导航服务。PuTTY 和 WinSCP 使用电脑到车机的本地连接。
+安装与恢复都在车机上离线运行。脚本内置 ARM64 解包器，PuTTY 和 WinSCP 用于连接车机。
 
 ### 第一步　用 PuTTY 连接车机
 
@@ -104,19 +106,14 @@
 2. 在 `Connection type` 选择 `SSH`，点击 `Open`。核对车机主机密钥后，在 `login as:` 输入 `root`，使用自己车机的维护凭据登录。
 3. 安装与恢复命令都在这个 PuTTY 窗口执行。
 
-### 第二步　上传两个程序
+### 第二步　上传一个脚本
 
-下载两个程序到电脑并保留文件名。用 WinSCP 的 SCP 协议连接车机，地址、端口和 PuTTY 相同，用户名填写 `root`。以**二进制模式**上传到车机的 `/data/lge/navi/`。这是持久目录，重启后仍可执行恢复程序。 [下载新版安装程序](https://raw.githubusercontent.com/AlieZ777/fawvw-3001-tencentmycar-fix/refs/heads/main/install-fix.run) · [下载新版恢复程序](https://raw.githubusercontent.com/AlieZ777/fawvw-3001-tencentmycar-fix/refs/heads/main/restore-stock.run)
-
-**新装或恢复新版，只用上面两个下载链接。** 历史试运行脚本使用旧路径，仅供参考。
-
-两个程序执行时先自动做 SHA-256 自检。校验通过后才继续处理导航，数据不匹配时会在 SSH 终端提示并停止。用于独立核对下载文件的完整 SHA-256 值如下，正常安装和恢复只需要执行对应程序。 [校验清单](SHA256SUMS)
+下载 [fawvw-3001-tencentmycar-fix.sh](https://raw.githubusercontent.com/AlieZ777/fawvw-3001-tencentmycar-fix/refs/heads/main/fawvw-3001-tencentmycar-fix.sh)，用 WinSCP 的 SCP 协议以**二进制模式**上传到车机的 `/data/lge/navi/`。脚本启动时会自动校验自身。也可以用 [SHA256SUMS](SHA256SUMS) 手工核对下载文件。
 
 <!-- BEGIN GENERATED CHECKSUMS -->
 | 下载文件 | SHA-256 |
 | --- | --- |
-| `install-fix.run` | `17dd8f049eb1e4fa15f34bbb6736bde8bc09fb0cd5fc267842a0f60b9de7421f` |
-| `restore-stock.run` | `b8c3fc7ac276556a7d726af3d6890555e2908788f540ff9b7433aad6a5c2de38` |
+| `fawvw-3001-tencentmycar-fix.sh` | `d2ea7e1145a92f024947e36ddb8a4b32e712f8c82bc3215370957dd1c922a9f2` |
 <!-- END GENERATED CHECKSUMS -->
 
 ### 第三步　安装修复版
@@ -124,7 +121,7 @@
 在 PuTTY 的车机终端执行下面这条命令。`/bin/sh` 读取脚本，上传文件可读即可，例如权限为 `0644`。
 
 ```sh
-/bin/sh /data/lge/navi/install-fix.run
+/bin/sh /data/lge/navi/fawvw-3001-tencentmycar-fix.sh install
 ```
 
 看到「安装成功，修正版导航已启动」后，分别用微信和官方 App 发送地点。还可以在整机重启后复测微信定位弹窗。
@@ -134,12 +131,14 @@
 重新连接车机后，使用 `/data/lge/navi` 下已上传的文件。在车机终端执行以下命令。
 
 ```sh
-/bin/sh /data/lge/navi/restore-stock.run
+/bin/sh /data/lge/navi/fawvw-3001-tencentmycar-fix.sh restore
 ```
 
 完全恢复并清理时，会显示「已恢复原厂导航并清理修复目录」，退出码为 `0`。如果显示「原厂导航已恢复，以下残留未清理」，退出码为 `2`，表示导航已恢复，只是部分文件被保留，请不要把它当成恢复失败或自行强删。两种情况都会报告原厂运行文件 `/lge/app_ro/navi/naviengine/package/vw/cn/MXNavi/MXNavi`。恢复到原厂 3001.01 后，微信弹窗重新受原厂厂商判断控制。
 
 ## 实车验证
+
+下图记录的是此前双入口版本在 3001.01 上的实车结果。单文件入口通过离线检查，待实车复测。
 
 **2026-12-14 新版复测：**先卸载旧版，确认原厂导航启动，再安装新版。确认运行的是新版导航，车主用微信再次发送地点，车机正常弹窗。下方截图为此前的实车验证记录。
 
@@ -167,7 +166,7 @@
 | 在车机上生成的未修补解包文件 | `c8131447c127b73fcb5dfd519cf8b23a2f5fd569d0c349ec3c2fad04a7fbabb6` |
 | 修正版 `MXNavi` | `5ca5566dc3eb0231aa8c97970534ebcf515506fe6a0427ff4b43a7bf66b9ecfc` |
 
-内置解包器为 UPX 5.3.1 Linux ARM64，源代码和许可文件在 `third-party/upx/`。重新生成两个 `.run` 文件和校验清单时，从官方发布包解出 Linux ARM64 的 `upx`，再运行 `node scripts/build-car-installer.mjs /path/to/upx`。 [UPX 5.3.1 发布页](https://github.com/upx/upx/releases/tag/v5.3.1)
+内置解包器为 UPX 5.3.1 Linux ARM64，源代码和许可文件在 `third-party/upx/`。重新生成单文件 `fawvw-3001-tencentmycar-fix.sh`和校验清单时，从官方发布包解出 Linux ARM64 的 `upx`，再运行 `node scripts/build-car-installer.mjs /path/to/upx`。 [UPX 5.3.1 发布页](https://github.com/upx/upx/releases/tag/v5.3.1)
 
 ## 致谢
 
@@ -184,4 +183,4 @@
 
 ## 离线回归检查
 
-在开发机运行 `python3 tests/test_install_restore.py`。测试使用临时目录和模拟的车机接口，覆盖安装、启动失败回退、锁释放、残留目录及不匹配固件，不连接车机。发布前用同一个 UPX 输入执行 `node scripts/build-car-installer.mjs /path/to/upx --check`，确认两个 `.run`、`SHA256SUMS` 和本页的校验清单来自同一套源码。
+在开发机运行 `python3 tests/test_install_restore.py`。测试使用临时目录和模拟的车机接口，覆盖安装、启动失败回退、锁释放、残留目录及不匹配固件，不连接车机。发布前用同一个 UPX 输入执行 `node scripts/build-car-installer.mjs /path/to/upx --check`，确认单文件 `fawvw-3001-tencentmycar-fix.sh`、`SHA256SUMS` 和本页的校验清单来自同一套源码。

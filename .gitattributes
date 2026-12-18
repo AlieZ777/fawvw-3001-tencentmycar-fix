@@ -1,3 +1,2 @@
 *.sh text eol=lf
-*.run text eol=lf
 *.sh.in text eol=lf

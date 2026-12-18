@@ -89,24 +89,23 @@ esac''')
         self.hashes = {STOCK_HASH: H(self.fixed.read_bytes()), UNPACKED_HASH: H(raw),
                        REPAIR_HASH: H(fixed), UPX_HASH: H(hook),
                        PROTOCOL_HASH: H(b'protocol'), SDK_HASH: H(b'sdk')}
-        for name in ('install-fix.run', 'restore-stock.run'):
-            src = (PROJECT/name).read_text()
-            if name.startswith('install'):
-                payload = base64.b64encode(hook).decode()
-                src, count = re.subn(r"(<<'UPX_ARM64_PAYLOAD'\n).*?\nUPX_ARM64_PAYLOAD",
-                                    lambda m: m[1]+payload+'\nUPX_ARM64_PAYLOAD', src,
-                                    count=1, flags=re.S)
-                self.assertEqual(count, 1)
-            for pattern in ('/data/lge/navi', '/lge/app_ro', '/run/fawvw-', '/proc/',
-                            '/navi_data/', '/usr/bin/bashbug'):
-                src = src.replace(pattern, str(self.root)+pattern)
-            src = src.replace('/lib/ld-linux-aarch64.so.1', str(self.bin/'loader'))
-            for before, after in self.hashes.items():
-                src = src.replace(before, after)
-            zero = '# SHA256: ' + '0'*64
-            src = re.sub(r'^# SHA256: [0-9a-f]{64}$', zero, src, count=1, flags=re.M)
-            src = src.replace(zero, '# SHA256: '+H(src.encode()), 1)
-            (self.root/name).write_text(src)
+        self.script = self.root / (NAME + '.sh')
+        src = (PROJECT / self.script.name).read_text()
+        payload = base64.b64encode(hook).decode()
+        src, count = re.subn(r"(<<'UPX_ARM64_PAYLOAD'\n).*?\nUPX_ARM64_PAYLOAD",
+                            lambda m: m[1]+payload+'\nUPX_ARM64_PAYLOAD', src,
+                            count=1, flags=re.S)
+        self.assertEqual(count, 1)
+        for pattern in ('/data/lge/navi', '/lge/app_ro', '/run/fawvw-', '/proc/',
+                        '/navi_data/', '/usr/bin/bashbug'):
+            src = src.replace(pattern, str(self.root)+pattern)
+        src = src.replace('/lib/ld-linux-aarch64.so.1', str(self.bin/'loader'))
+        for before, after in self.hashes.items():
+            src = src.replace(before, after)
+        zero = '# SHA256: ' + '0'*64
+        src = re.sub(r'^# SHA256: [0-9a-f]{64}$', zero, src, count=1, flags=re.M)
+        src = src.replace(zero, '# SHA256: '+H(src.encode()), 1)
+        self.script.write_text(src)
 
     def mock(self, name, script):
         p = self.bin/name
@@ -114,74 +113,75 @@ esac''')
         p.chmod(0o755)
 
     def launch(self, name, code, **env):
-        result = subprocess.run(['/bin/sh', str(self.root/(name+'.run'))],
+        result = subprocess.run(['/bin/sh', str(self.script), name],
                                 env=dict(self.env, **env), capture_output=True,
                                 text=True, timeout=15)
         self.assertEqual(result.returncode, code, result.stdout+result.stderr)
         return result.stdout+result.stderr
 
     def test_install_restore_and_repeat(self):
-        self.launch('install-fix', 0)
+        self.launch('install', 0)
         self.assertEqual(self.selector.readlink(), self.deployed)
         self.assertTrue((self.deployed/'.fawvw-popup-r1').is_file())
         self.assertEqual(H((self.deployed/'payload/MXNavi').read_bytes()), self.hashes[REPAIR_HASH])
         self.assertFalse((self.root/'run/armed').exists())
-        self.launch('restore-stock', 0)
+        (self.deployed/'payload/MXNavi').write_bytes(b'damaged')
+        self.launch('restore', 0)
         self.assertEqual(self.selector.readlink(), self.stock)
         self.assertFalse(self.deployed.exists())
-        self.launch('restore-stock', 0)
+        self.launch('restore', 0)
 
     def test_failed_start_rolls_back(self):
-        self.assertIn('未在时限内启动', self.launch('install-fix', 1, FAIL_START='1'))
+        self.assertIn('未在时限内启动', self.launch('install', 1, FAIL_START='1'))
         self.assertEqual(self.selector.readlink(), self.stock)
         self.assertFalse(self.deployed.exists())
 
     def test_unknown_stage_does_not_block_restore(self):
-        self.launch('install-fix', 0)
-        leftover = self.data/'.fawvw-popup-stage.abrupt'
+        self.launch('install', 0)
+        leftover = self.data/'.fawvw-3001-tencentmycar-fix-stage.abrupt'
         leftover.mkdir()
-        self.assertIn(str(leftover), self.launch('restore-stock', 2))
+        self.assertIn(str(leftover), self.launch('restore', 2))
         self.assertEqual(self.selector.readlink(), self.stock)
         self.assertTrue(leftover.is_dir())
         self.assertFalse(self.deployed.exists())
 
     def test_invalid_backup_preserved(self):
-        self.launch('install-fix', 0)
+        self.launch('install', 0)
         (self.deployed/'navicore.target').write_text('incomplete\n')
-        self.launch('restore-stock', 2)
+        self.launch('restore', 2)
         self.assertEqual(self.selector.readlink(), self.stock)
         self.assertTrue(self.deployed.exists())
 
     def test_incompatible_build_is_not_success(self):
         (self.root/'usr/bin/bashbug').write_text('different build\n')
-        self.launch('install-fix', 1)
+        self.launch('install', 1)
         self.assertEqual(self.selector.readlink(), self.stock)
 
     def test_active_lock_blocks_and_killed_process_releases(self):
         path = self.root/'run/fawvw-3001-popup-operation.lock'
         with path.open('a') as handle:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            self.assertIn('正在执行', self.launch('install-fix', 1))
-            self.assertIn('正在执行', self.launch('restore-stock', 1))
+            self.assertIn('正在执行', self.launch('install', 1))
+            self.assertIn('正在执行', self.launch('restore', 1))
         holder = subprocess.Popen(['python3', '-c',
             'import fcntl,sys,time; f=open(sys.argv[1],"a"); '
             'fcntl.flock(f,fcntl.LOCK_EX); print("locked",flush=True); time.sleep(60)',
             str(path)], stdout=subprocess.PIPE, text=True)
         try:
             self.assertEqual(holder.stdout.readline().strip(), 'locked')
-            self.launch('restore-stock', 1)
+            self.launch('restore', 1)
         finally:
             holder.kill()
             holder.communicate(timeout=5)
         self.assertTrue(path.is_file())
-        self.launch('restore-stock', 0)
+        self.launch('restore', 0)
 
     def test_old_install_left_untouched(self):
         old = self.data/'favw-3001-tencentmycar-fix'
         old.mkdir()
         self.selector.unlink()
         self.selector.symlink_to(old)
-        self.launch('restore-stock', 1)
+        self.launch('restore', 1)
         self.assertEqual(self.selector.readlink(), old)
         self.assertTrue(old.is_dir())
 

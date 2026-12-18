@@ -18,20 +18,22 @@ const prelude = readTemplate('./verify-run.sh.in').trimEnd();
 const digestPlaceholder = `# SHA256: ${'0'.repeat(64)}\n`;
 assert.equal(prelude.split('\n')[1] + '\n', digestPlaceholder);
 
-function program(script) {
-  assert(script.startsWith('#!/bin/sh\n'));
-  const unsigned = `${prelude}\n\n${script.slice('#!/bin/sh\n'.length)}`;
-  const contents = unsigned.replace(digestPlaceholder, `# SHA256: ${sha256(unsigned)}\n`);
-  return contents;
-}
-
 const template = readTemplate('./install-fix.sh.in');
 const payload = upx.toString('base64').match(/.{1,76}/g).join('\n');
 assert.equal(template.split('@@UPX_PAYLOAD@@').length, 2);
-const programs = [
-  ['install-fix.run', program(template.replace('@@UPX_PAYLOAD@@', payload))],
-  ['restore-stock.run', program(readTemplate('./restore-stock.sh.in'))],
-];
+
+const [shebang, checksum, ...verifier] = prelude.split('\n');
+const body = script => script.replace(/^#!\/bin\/sh\n/, '').trimEnd();
+const unsigned = [
+  [shebang, checksum].join('\n'),
+  readTemplate('./dispatch.sh.in').trimEnd(),
+  verifier.join('\n').trimStart(),
+  'install_fix() {\n' + body(template.replace('@@UPX_PAYLOAD@@', payload)) + '\n}',
+  'restore_stock() {\n' + body(readTemplate('./restore-stock.sh.in')) + '\n}',
+  'case "$1" in\n    install) install_fix ;;\n    restore) restore_stock ;;\nesac',
+].join('\n\n') + '\n';
+const contents = unsigned.replace(digestPlaceholder, '# SHA256: ' + sha256(unsigned) + '\n');
+const programs = [['fawvw-3001-tencentmycar-fix.sh', contents]];
 const checksums = programs.map(([name, contents]) => [name, sha256(contents)]);
 const manifest = checksums.map(([name, sum]) => `${sum}  ${name}\n`).join('');
 const begin = '<!-- BEGIN GENERATED CHECKSUMS -->';
@@ -57,6 +59,6 @@ for (const [name, contents] of outputs) {
     assert(readFileSync(file).equals(Buffer.from(contents)), `${name} is out of sync; rebuild the release.`);
   } else {
     writeFileSync(file, contents);
-    if (name.endsWith('.run')) chmodSync(file, 0o755);
+    if (name.endsWith('.sh')) chmodSync(file, 0o755);
   }
 }

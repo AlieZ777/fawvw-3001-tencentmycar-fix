@@ -1,5 +1,17 @@
 #!/bin/sh
-# SHA256: 30621d552bfb43559e3664b8a70d8718b9938f0b6f96b6fc21d8181593c7feb4
+# SHA256: 4bc4a91bf24da48dec7b9ff893301f1e95747536a0ef30ea2926990cd7628aad
+
+usage() {
+    printf '%s\n' '一汽大众 ID.4 CROZZ 3001.01 腾讯我的车定位弹窗修复' \
+        '安装：sh fawvw-3001-tencentmycar-fix.sh install' \
+        '恢复原厂导航：sh fawvw-3001-tencentmycar-fix.sh restore' \
+        '安装和恢复会重启导航，请停车后在已有维护权限的车机终端执行。'
+}
+case "${1:-}" in
+    ''|-h|--help) usage; exit 0 ;;
+    install|restore) [ "$#" -eq 1 ] || { usage >&2; exit 2; } ;;
+    *) usage >&2; exit 2 ;;
+esac
 
 run_integrity_error() {
     printf '%s\n' '程序 SHA-256 校验失败：文件不匹配，可能已损坏、被修改或上传时转换了换行。请重新下载并用二进制模式上传。' >&2
@@ -21,6 +33,7 @@ run_sum=$(LC_ALL=C sed "2s/^# SHA256: $run_digest\$/# SHA256: 000000000000000000
 [ "${run_sum%% *}" = "$run_digest" ] || run_integrity_error
 printf '%s\n' '程序 SHA-256 校验通过。'
 
+install_fix() {
 set -eu
 umask 022
 
@@ -83,7 +96,7 @@ upx_dir=
 created=0
 scheduled=0
 complete=0
-link=$root/.fawvw-install-link.$$
+link=$root/.fawvw-3001-tencentmycar-fix-install-link.$$
 cleanup() {
     status=$?
     trap - EXIT HUP INT TERM
@@ -116,7 +129,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-stage=$(mktemp -d "$root/.fawvw-popup-stage.XXXXXX")
+stage=$(mktemp -d "$root/.fawvw-3001-tencentmycar-fix-stage.XXXXXX")
 printf '%s\n' fawvw-3001-tencentmycar-fix-direct-stock > "$stage/.fawvw-popup-r1"
 chmod 0755 "$stage"
 mkdir -m 0755 "$stage/payload" "$stage/MXNavi"
@@ -125,7 +138,7 @@ mkdir -m 0755 "$stage/payload" "$stage/MXNavi"
     printf '%s\n' "$original_target" > navicore.target
     sha256sum navicore.target > navicore.target.sha256
 )
-upx_dir=$(mktemp -d /run/fawvw-popup-upx.XXXXXX)
+upx_dir=$(mktemp -d /run/fawvw-3001-tencentmycar-fix-upx.XXXXXX)
 base64 -d > "$upx_dir/upx" <<'UPX_ARM64_PAYLOAD'
 f0VMRgIBAQAAAAAAAAAAAAIAtwABAAAAHA9yAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAEAAOAAD
 AEAAAAAAAAEAAAAGAAAAAAAAAAAAAAAAAEAAAAAAAAAAQAAAAAAAABAAAAAAAADwSycAAAAAAAAA
@@ -11830,7 +11843,7 @@ systemd-run --quiet --unit="$timer" --on-active=95s /bin/sh -c '
     hash=51225cb0b8400c066df28cccd219df72ffae63d777d5fd12787cd2835acdc72b
     sum=$(sha256sum "$stock/MXNavi/MXNavi")
     [ "${sum%% *}" = "$hash" ] || exit 1
-    tmp=/data/lge/navi/.fawvw-autorestore-link.$$
+    tmp=/data/lge/navi/.fawvw-3001-tencentmycar-fix-autorestore-link.$$
     ln -s /lge/app_ro/navi/naviengine/package/vw/cn "$tmp"
     trap '\''rm -f "$tmp"'\'' EXIT
     mv -Tf "$tmp" "$selector"
@@ -11864,3 +11877,124 @@ while [ "$attempt" -lt 38 ]; do
     attempt=$((attempt + 1))
 done
 fail '修正版导航未在时限内启动，正在回退原厂。'
+}
+
+restore_stock() {
+set -eu
+umask 022
+
+root=/data/lge/navi
+stock=/lge/app_ro/navi/naviengine/package/vw/cn
+selector=$root/navicore
+deployed=$root/fawvw-3001-tencentmycar-fix
+lock=/run/fawvw-3001-popup-operation.lock
+stock_hash=51225cb0b8400c066df28cccd219df72ffae63d777d5fd12787cd2835acdc72b
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+matches() {
+    sum=$(sha256sum "$1") || return 1
+    [ "${sum%% *}" = "$2" ]
+}
+directory_marker() {
+    [ -f "$1/.fawvw-popup-r1" ] && [ ! -L "$1/.fawvw-popup-r1" ] || return 1
+    cat "$1/.fawvw-popup-r1"
+}
+verified_target() (
+    cd "$1" || exit 1
+    for file in navicore.target navicore.target.sha256; do
+        [ -f "$file" ] && [ ! -L "$file" ] || exit 1
+    done
+    sum=$(sha256sum navicore.target) || exit 1
+    [ "$sum" = "$(cat navicore.target.sha256)" ] || exit 1
+    target=$(cat navicore.target) || exit 1
+    [ "$target" = "$stock" ] || exit 1
+    printf '%s\n' "$target"
+)
+owned_directory() {
+    [ -d "$1" ] && [ "$(readlink -f "$1")" = "$1" ] || return 1
+    [ "$(directory_marker "$1" || :)" = fawvw-3001-tencentmycar-fix-direct-stock ]
+}
+[ "$(id -u)" = 0 ] || fail '请在已有维护权限的车机终端以 root 执行。'
+[ "$(readlink -f "$root")" = "$root" ] || fail '导航数据目录不符。'
+[ -x "$stock/MXNavi/MXNavi" ] || fail '找不到当前固件的原厂导航程序。'
+command -v flock >/dev/null 2>&1 || fail '缺少 flock，未更改导航。'
+# Keep the lock file in place. The kernel releases the lock when its last FD closes.
+(umask 077; : >> "$lock") || fail '无法创建操作锁。'
+exec 9>>"$lock"
+flock -n 9 || fail '有安装或恢复操作正在执行。'
+tmp=$root/.fawvw-3001-tencentmycar-fix-restore-link.$$
+cleanup() {
+    if [ -L "$tmp" ]; then rm -f "$tmp"; fi
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+[ -L "$selector" ] || fail '导航选择路径不是符号链接。'
+current=$(readlink "$selector")
+case "$current" in
+    "$stock"|"$deployed") ;;
+    *) fail "导航链接指向其他目录 $current" ;;
+esac
+# Only the active target can block restoration. Unrelated leftovers are
+# checked for safe cleanup after the stock process has been confirmed.
+target=$stock
+if [ "$current" != "$stock" ]; then
+    matches "$stock/MXNavi/MXNavi" "$stock_hash" ||
+        fail '当前原厂文件 SHA-256 与原版 3001.01 不一致，未更改链接。'
+    if [ -e "$current" ] || [ -L "$current" ]; then
+        owned_directory "$current" || fail "无法确认当前使用的修复目录归属：$current"
+    fi
+    printf '%s\n' '恢复前原厂 SHA-256 校验通过。'
+fi
+if [ "$current" != "$target" ]; then
+    ln -s "$target" "$tmp"
+    mv -Tf "$tmp" "$selector"
+fi
+timer=fawvw-3001-tencentmycar-fix-install-restore
+if systemctl is-active --quiet "$timer.timer"; then systemctl stop "$timer.timer"; fi
+pid=$(systemctl show naviengine.service -p MainPID --value)
+if [ "$current" != "$stock" ] ||
+    [ "$(readlink "/proc/$pid/exe" 2>/dev/null || :)" != "$stock/MXNavi/MXNavi" ] ||
+    ! systemctl is-active --quiet naviengine.service; then
+    systemctl restart naviengine.service
+fi
+attempt=0
+while [ "$attempt" -lt 20 ]; do
+    pid=$(systemctl show naviengine.service -p MainPID --value)
+    if [ "$(readlink "/proc/$pid/exe" 2>/dev/null || :)" = "$stock/MXNavi/MXNavi" ] &&
+        systemctl is-active --quiet naviengine.service; then break; fi
+    sleep 1
+    attempt=$((attempt + 1))
+done
+[ "$attempt" -lt 20 ] || fail '链接已切回原厂，但导航尚未启动，修复目录已保留供排查。'
+
+safe_to_remove() {
+    owned_directory "$1" || return 1
+    # Do not clean deployments from another firmware or erase questionable
+    # backups. That is separate from restoring a verified stock binary.
+    matches "$stock/MXNavi/MXNavi" "$stock_hash" || return 1
+    if [ "$1" = "$deployed" ] ||
+       [ -e "$1/navicore.target" ] || [ -L "$1/navicore.target" ] ||
+       [ -e "$1/navicore.target.sha256" ] || [ -L "$1/navicore.target.sha256" ]; then
+        verified_target "$1" >/dev/null || return 1
+    fi
+}
+retained=0
+for directory in "$deployed" "$root"/.fawvw-3001-tencentmycar-fix-stage.*; do
+    [ -e "$directory" ] || [ -L "$directory" ] || continue
+    if ! safe_to_remove "$directory" || ! rm -rf -- "$directory"; then
+        printf '%s\n' "原厂导航已恢复，以下残留未清理：$directory" >&2
+        retained=1
+    fi
+done
+if [ "$retained" = 1 ]; then
+    printf '%s\n' "当前运行文件 $stock/MXNavi/MXNavi"
+    exit 2
+fi
+printf '%s\n' '已恢复原厂导航并清理修复目录。' "当前运行文件 $stock/MXNavi/MXNavi"
+}
+
+case "$1" in
+    install) install_fix ;;
+    restore) restore_stock ;;
+esac

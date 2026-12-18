@@ -1,0 +1,11 @@
+usage() {
+    printf '%s\n' '一汽大众 ID.4 CROZZ 3001.01 腾讯我的车定位弹窗修复' \
+        '安装：sh fawvw-3001-tencentmycar-fix.sh install' \
+        '恢复原厂导航：sh fawvw-3001-tencentmycar-fix.sh restore' \
+        '安装和恢复会重启导航，请停车后在已有维护权限的车机终端执行。'
+}
+case "${1:-}" in
+    ''|-h|--help) usage; exit 0 ;;
+    install|restore) [ "$#" -eq 1 ] || { usage >&2; exit 2; } ;;
+    *) usage >&2; exit 2 ;;
+esac

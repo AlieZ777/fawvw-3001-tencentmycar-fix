@@ -61,7 +61,7 @@ upx_dir=
 created=0
 scheduled=0
 complete=0
-link=$root/.fawvw-install-link.$$
+link=$root/.fawvw-3001-tencentmycar-fix-install-link.$$
 cleanup() {
     status=$?
     trap - EXIT HUP INT TERM
@@ -94,7 +94,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-stage=$(mktemp -d "$root/.fawvw-popup-stage.XXXXXX")
+stage=$(mktemp -d "$root/.fawvw-3001-tencentmycar-fix-stage.XXXXXX")
 printf '%s\n' fawvw-3001-tencentmycar-fix-direct-stock > "$stage/.fawvw-popup-r1"
 chmod 0755 "$stage"
 mkdir -m 0755 "$stage/payload" "$stage/MXNavi"
@@ -103,7 +103,7 @@ mkdir -m 0755 "$stage/payload" "$stage/MXNavi"
     printf '%s\n' "$original_target" > navicore.target
     sha256sum navicore.target > navicore.target.sha256
 )
-upx_dir=$(mktemp -d /run/fawvw-popup-upx.XXXXXX)
+upx_dir=$(mktemp -d /run/fawvw-3001-tencentmycar-fix-upx.XXXXXX)
 base64 -d > "$upx_dir/upx" <<'UPX_ARM64_PAYLOAD'
 @@UPX_PAYLOAD@@
 UPX_ARM64_PAYLOAD
@@ -168,7 +168,7 @@ systemd-run --quiet --unit="$timer" --on-active=95s /bin/sh -c '
     hash=51225cb0b8400c066df28cccd219df72ffae63d777d5fd12787cd2835acdc72b
     sum=$(sha256sum "$stock/MXNavi/MXNavi")
     [ "${sum%% *}" = "$hash" ] || exit 1
-    tmp=/data/lge/navi/.fawvw-autorestore-link.$$
+    tmp=/data/lge/navi/.fawvw-3001-tencentmycar-fix-autorestore-link.$$
     ln -s /lge/app_ro/navi/naviengine/package/vw/cn "$tmp"
     trap '\''rm -f "$tmp"'\'' EXIT
     mv -Tf "$tmp" "$selector"

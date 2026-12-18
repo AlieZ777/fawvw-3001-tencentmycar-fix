@@ -7,7 +7,6 @@ stock=/lge/app_ro/navi/naviengine/package/vw/cn
 selector=$root/navicore
 deployed=$root/fawvw-3001-tencentmycar-fix
 lock=/run/fawvw-3001-popup-operation.lock
-repair_hash=5ca5566dc3eb0231aa8c97970534ebcf515506fe6a0427ff4b43a7bf66b9ecfc
 stock_hash=51225cb0b8400c066df28cccd219df72ffae63d777d5fd12787cd2835acdc72b
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
@@ -32,10 +31,7 @@ verified_target() (
 )
 owned_directory() {
     [ -d "$1" ] && [ "$(readlink -f "$1")" = "$1" ] || return 1
-    if [ "$(directory_marker "$1" || :)" = fawvw-3001-tencentmycar-fix-direct-stock ]; then
-        return 0
-    fi
-    [ "$1" = "$deployed" ] && matches "$1/payload/MXNavi" "$repair_hash"
+    [ "$(directory_marker "$1" || :)" = fawvw-3001-tencentmycar-fix-direct-stock ]
 }
 [ "$(id -u)" = 0 ] || fail '请在已有维护权限的车机终端以 root 执行。'
 [ "$(readlink -f "$root")" = "$root" ] || fail '导航数据目录不符。'
@@ -45,7 +41,7 @@ command -v flock >/dev/null 2>&1 || fail '缺少 flock，未更改导航。'
 (umask 077; : >> "$lock") || fail '无法创建操作锁。'
 exec 9>>"$lock"
 flock -n 9 || fail '有安装或恢复操作正在执行。'
-tmp=$root/.fawvw-restore-link.$$
+tmp=$root/.fawvw-3001-tencentmycar-fix-restore-link.$$
 cleanup() {
     if [ -L "$tmp" ]; then rm -f "$tmp"; fi
 }
@@ -103,7 +99,7 @@ safe_to_remove() {
     fi
 }
 retained=0
-for directory in "$deployed" "$root"/.fawvw-popup-stage.*; do
+for directory in "$deployed" "$root"/.fawvw-3001-tencentmycar-fix-stage.*; do
     [ -e "$directory" ] || [ -L "$directory" ] || continue
     if ! safe_to_remove "$directory" || ! rm -rf -- "$directory"; then
         printf '%s\n' "原厂导航已恢复，以下残留未清理：$directory" >&2
